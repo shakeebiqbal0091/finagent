@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FinAgent - Personal Finance Assistant</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        .chat-container {
+            height: 70vh;
+            overflow-y: auto;
+        }
+        .message {
+            margin-bottom: 10px;
+            padding: 10px;
+            border-radius: 8px;
+            max-width: 80%;
+        }
+        .user-message {
+            background-color: #3b82f6;
+            color: white;
+            margin-left: auto;
+        }
+        .agent-message {
+            background-color: #f3f4f6;
+            color: #1f2937;
+        }
+        .typing-indicator {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .typing-dot {
+            width: 8px;
+            height: 8px;
+            background-color: #3b82f6;
+            border-radius: 50%;
+            animation: typing 1.4s infinite;
+        }
+        .typing-dot:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+        .typing-dot:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+        @keyframes typing {
+            0%, 60%, 100% {
+                transform: translateY(0);
+            }
+            30% {
+                transform: translateY(-10px);
+            }
+        }
+        .sidebar {
+            width: 300px;
+            background-color: #f8fafc;
+            border-right: 1px solid #e2e8f0;
+        }
+        .main-content {
+            flex: 1;
+            background-color: #ffffff;
+        }
+        .nav-item {
+            padding: 12px 16px;
+            border-bottom: 1px solid #e2e8f0;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .nav-item:hover {
+            background-color: #f1f5f9;
+        }
+        .nav-item.active {
+            background-color: #3b82f6;
+            color: white;
+        }
+        .dashboard-card {
+            background-color: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 16px;
+        }
+        .transaction-item {
+            padding: 12px;
+            border-bottom: 1px solid #e2e8f0;
+            transition: background-color 0.2s;
+        }
+        .transaction-item:hover {
+            background-color: #f8fafc;
+        }
+        .budget-bar {
+            height: 20px;
+            background-color: #e2e8f0;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-top: 8px;
+        }
+        .budget-progress {
+            height: 100%;
+            background: linear-gradient(90deg, #10b981, #059669);
+            transition: width 0.3s ease;
+        }
+        .budget-progress.warning {
+            background: linear-gradient(90deg, #f59e0b, #d97706);
+        }
+        .budget-progress.critical {
+            background: linear-gradient(90deg, #ef4444, #dc2626);
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <div class="flex h-screen">
+        <!-- Sidebar -->
+        <div class="sidebar flex-shrink-0">
+            <div class="p-6">
+                <h1 class="text-xl font-bold text-gray-900 mb-8">FinAgent</h1>
+                <div class="space-y-1">
+                    <div class="nav-item active" onclick="switchView('dashboard')">
+                        <i class="fas fa-home mr-3"></i> Dashboard
+                    </div>
+                    <div class="nav-item" onclick="switchView('chat')">
+                        <i class="fas fa-comment mr-3"></i> Chat
+                    </div>
+                    <div class="nav-item" onclick="switchView('transactions')">
+                        <i class="fas fa-list mr-3"></i> Transactions
+                    </div>
+                    <div class="nav-item" onclick="switchView('budget')">
+                        <i class="fas fa-chart-pie mr-3"></i> Budget
+                    </div>
+                    <div class="nav-item" onclick="switchView('goals')">
+                        <i class="fas fa-bullseye mr-3"></i> Savings Goals
+                    </div>
+                    <div class="nav-item" onclick="switchView('reports')">
+                        <i class="fas fa-chart-bar mr-3"></i> Reports
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="main-content flex flex-col">
+            <!-- Header -->
+            <div class="bg-white shadow-sm border-b border-gray-200 p-6">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-2xl font-semibold text-gray-800" id="pageTitle">Dashboard</h2>
+                    <div class="flex items-center space-x-4">
+                        <span class="text-gray-500">PKR</span>
+                        <button onclick="refreshData()" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
+                            <i class="fas fa-sync-alt"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Content -->
+            <div class="flex-1 p-6">
+                <!-- Dashboard View -->
+                <div id="dashboardView" class="view">
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
+                        <div class="dashboard-card">
+                            <h3 class="text-lg font-semibold text-gray-900 mb-2">Total Spent This Month</h3>
+                            <p class="text-3xl font-bold text-blue-600" id="totalSpent">0</p>
+                            <p class="text-sm text-gray-500">PKR</p>
+                        </div>
+                        <div class="dashboard-card">
+                            <h3 class="text-lg font-semibold text-gray-900 mb-2">Transactions This Month</h3>
+                            <p class="text-3xl font-bold text-green-600" id="transactionCount">0</p>
+                            <p class="text-sm text-gray-500">transactions</p>
+                        </div>
+                        <div class="dashboard-card">
+                            <h3 class="text-lg font-semibold text-gray-900 mb-2">Budgets Active</h3>
+                            <p class="text-3xl font-bold text-purple-600" id="budgetCount">0</p>
+                            <p class="text-sm text-gray-500">categories</p>
+                        </div>
+                        <div class="dashboard-card">
+                            <h3 class="text-lg font-semibold text-gray-900 mb-2">Savings Goals</h3>
+                            <p class="text-3xl font-bold text-orange-600" id="goalCount">0</p>
+                            <p class="text-sm text-gray-500">active</p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div class="dashboard-card">
+                            <h3 class="text-lg font-semibold text-gray-900 mb-4">Budget Overview</h3>
+                            <div id="budgetList"></div>
+                        </div>
+                        <div class="dashboard-card">
+                            <h3 class="text-lg font-semibold text-gray-900 mb-4">Recent Transactions</h3>
+                            <div id="recentTransactions"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Chat View -->
+                <div id="chatView" class="view hidden">
+                    <div class="flex flex-col h-full">
+                        <div class="chat-container mb-4" id="chatContainer">
+                            <div class="text-center py-8 text-gray-500">
+                                <i class="fas fa-robot text-4xl mb-4"></i>
+                                <p>Welcome to FinAgent! Your personal finance assistant.</p>
+                                <p class="text-sm mt-2">Start by telling me about your expenses or ask for financial advice.</p>
+                            </div>
+                        </div>
+                        <div class="flex space-x-2">
+                            <input
+                                type="text"
+                                id="messageInput"
+                                placeholder="Type your message here..."
+                                class="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                onkeypress="if(event.key==='Enter') sendMessage()"
+                            >
+                            <button
+                                onclick="sendMessage()"
+                                class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                            >
+                                <i class="fas fa-paper-plane"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Transactions View -->
+                <div id="transactionsView" class="view hidden">
+                    <div class="mb-6">
+                        <button onclick="loadTransactions()" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
+                            <i class="fas fa-sync-alt mr-2"></i> Refresh Transactions
+                        </button>
+                    </div>
+                    <div id="transactionsList"></div>
+                </div>
+
+                <!-- Budget View -->
+                <div id="budgetView" class="view hidden">
+                    <div class="mb-6">
+                        <button onclick="loadBudgets()" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
+                            <i class="fas fa-sync-alt mr-2"></i> Refresh Budgets
+                        </button>
+                        <button onclick="showAddBudgetModal()" class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors ml-2">
+                            <i class="fas fa-plus mr-2"></i> Add Budget
+                        </button>
+                    </div>
+                    <div id="budgetListDetailed"></div>
+                </div>
+
+                <!-- Goals View -->
+                <div id="goalsView" class="view hidden">
+                    <div class="mb-6">
+                        <button onclick="loadGoals()" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
+                            <i class="fas fa-sync-alt mr-2"></i> Refresh Goals
+                        </button>
+                        <button onclick="showAddGoalModal()" class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors ml-2">
+                            <i class="fas fa-plus mr-2"></i> Add Goal
+                        </button>
+                    </div>
+                    <div id="goalsList"></div>
+                </div>
+
+                <!-- Reports View -->
+                <div id="reportsView" class="view hidden">
+                    <div class="mb-6">
+                        <button onclick="generateReport('monthly')" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
+                            <i class="fas fa-chart-bar mr-2"></i> Monthly Report
+                        </button>
+                        <button onclick="generateReport('weekly')" class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors ml-2">
+                            <i class="fas fa-chart-line mr-2"></i> Weekly Report
+                        </button>
+                    </div>
+                    <div id="reportContent"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Budget Modal -->
+    <div id="addBudgetModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 flex items-center justify-center hidden">
+        <div class="bg-white rounded-lg p-6 w-full max-w-md">
+            <h3 class="text-lg font-semibold text-gray-900 mb-4">Add Budget</h3>
+            <form onsubmit="addBudget(event)">
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Category</label>
+                    <select id="budgetCategory" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                        <option value="">Select a category</option>
+                        <option value="food">Food</option>
+                        <option value="transport">Transport</option>
+                        <option value="rent">Rent</option>
+                        <option value="education">Education</option>
+                        <option value="health">Health</option>
+                        <option value="entertainment">Entertainment</option>
+                        <option value="savings">Savings</option>
+                        <option value="other">Other</option>
+                    </select>
+                </div>
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Monthly Limit (PKR)</label>
+                    <input type="number" id="budgetLimit" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                </div>
+                <div class="flex space-x-2">
+                    <button type="button" onclick="hideAddBudgetModal()" class="px-4 py-2 bg-gray-300 text-gray-700 rounded-lg hover:bg-gray-400 transition-colors">Cancel</button>
+                    <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">Add Budget</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Add Goal Modal -->
+    <div id="addGoalModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 flex items-center justify-center hidden">
+        <div class="bg-white rounded-lg p-6 w-full max-w-md">
+            <h3 class="text-lg font-semibold text-gray-900 mb-4">Add Savings Goal</h3>
+            <form onsubmit="addGoal(event)">
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Goal Name</label>
+                    <input type="text" id="goalName" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                </div>
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Target Amount (PKR)</label>
+                    <input type="number" id="goalTarget" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                </div>
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Deadline (Optional)</label>
+                    <input type="date" id="goalDeadline" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <div class="flex space-x-2">
+                    <button type="button" onclick="hideAddGoalModal()" class="px-4 py-2 bg-gray-300 text-gray-700 rounded-lg hover:bg-gray-400 transition-colors">Cancel</button>
+                    <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">Add Goal</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        let currentView = 'dashboard';
+        let user_id = 'test_user';
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            loadDashboardData();
+            loadBudgets();
+            loadGoals();
+            loadTransactions();
+        });
+
+        // Switch between views
+        function switchView(view) {
+            // Hide all views
+            document.querySelectorAll('.view').forEach(v => v.classList.add('hidden'));
+
+            // Remove active class from all nav items
+            document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
+
+            // Show selected view
+            document.getElementById(view + 'View').classList.remove('hidden');
+
+            // Add active class to selected nav item
+            event.target.classList.add('active');
+
+            // Update page title
+            document.getElementById('pageTitle').textContent = view.charAt(0).toUpperCase() + view.slice(1);
+
+            currentView = view;
+        }
+
+        // Show typing indicator
+        function showTypingIndicator() {
+            const container = document.getElementById('chatContainer');
+            const indicator = document.createElement('div');
+            indicator.className = 'typing-indicator text-gray-500 mb-4';
+            indicator.innerHTML = `
+                <div class="flex items-center space-x-2">
+                    <div class="flex-1">
+                        <p>FinAgent is typing...</p>
+                    </div>
+                    <div class="flex space-x-1">
+                        <div class="typing-dot"></div>
+                        <div class="typing-dot"></div>
+                        <div class="typing-dot"></div>
+                    </div>
+                </div>
+            `;
+            container.appendChild(indicator);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        // Hide typing indicator
+        function hideTypingIndicator() {
+            const container = document.getElementById('chatContainer');
+            const indicators = container.querySelectorAll('.typing-indicator');
+            indicators.forEach(indicator => indicator.remove());
+        }
+
+        // Send message to API
+        async function sendMessage() {
+            const input = document.getElementById('messageInput');
+            const message = input.value.trim();
+
+            if (!message) return;
+
+            // Add user message to chat
+            addMessage(message, 'user');
+
+            // Clear input
+            input.value = '';
+            input.focus();
+
+            // Show typing indicator
+            showTypingIndicator();
+
+            try {
+                const response = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        user_id: user_id,
+                        message: message
+                    })
+                });
+
+                const data = await response.json();
+
+                // Hide typing indicator and show response
+                setTimeout(() => {
+                    hideTypingIndicator();
+                    addMessage(data.response, 'agent');
+                }, 1000);
+
+            } catch (error) {
+                setTimeout(() => {
+                    hideTypingIndicator();
+                    addMessage('Sorry, I encountered an error. Please try again.', 'agent');
+                }, 1000);
+            }
+        }
+
+        // Add message to chat
+        function addMessage(text, sender) {
+            const container = document.getElementById('chatContainer');
+            const messageDiv = document.createElement('div');
+
+            messageDiv.className = `message ${sender}-message`;
+            messageDiv.innerHTML = `
+                <div class="flex items-start">
+                    <div class="flex-1">
+                        <p>${text}</p>
+                        <p class="text-xs text-gray-500 mt-1">${new Date().toLocaleTimeString()}</p>
+                    </div>
+                </div>
+            `;
+
+            container.appendChild(messageDiv);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        // Load dashboard data
+        async function loadDashboardData() {
+            try {
+                const response = await fetch('/api/transactions/' + user_id);
+                const data = await response.json();
+
+                // Calculate monthly totals
+                const now = new Date();
+                const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+                const transactionsThisMonth = data.transactions.filter(t =>
+                    new Date(t.date) >= firstDayOfMonth
+                );
+
+                document.getElementById('totalSpent').textContent = transactionsThisMonth
+                    .reduce((sum, t) => sum + t.amount, 0)
+                    .toFixed(0);
+                document.getElementById('transactionCount').textContent = transactionsThisMonth.length;
+
+            } catch (error) {
+                console.error('Error loading dashboard data:', error);
+            }
+        }
+
+        // Load budgets
+        async function loadBudgets() {
+            try {
+                const response = await fetch('/api/budget/' + user_id);
+                const data = await response.json();
+
+                document.getElementById('budgetCount').textContent = data.budgets.length;
+
+                const budgetList = document.getElementById('budgetList');
+                budgetList.innerHTML = data.budgets.map(budget => `
+                    <div class="flex items-center justify-between mb-2 p-3 bg-blue-50 rounded-lg">
+                        <div>
+                            <p class="font-medium">${budget.category}</p>
+                            <p class="text-sm text-gray-600">PKR ${budget.monthly_limit}</p>
+                        </div>
+                        <div class="text-right">
+                            <p class="text-sm text-gray-500">Budget</p>
+                        </div>
+                    </div>
+                `).join('');
+
+            } catch (error) {
+                console.error('Error loading budgets:', error);
+            }
+        }
+
+        // Load goals
+        async function loadGoals() {
+            try {
+                const response = await fetch('/api/goals/' + user_id);
+                const data = await response.json();
+
+                document.getElementById('goalCount').textContent = data.goals.length;
+
+                const goalsList = document.getElementById('goalsList');
+                goalsList.innerHTML = data.goals.map(goal => `
+                    <div class="flex items-center justify-between mb-2 p-3 bg-green-50 rounded-lg">
+                        <div>
+                            <p class="font-medium">${goal.goal_name}</p>
+                            <p class="text-sm text-gray-600">PKR ${goal.saved_amount}/${goal.target_amount}</p>
+                            <p class="text-xs text-gray-500">${((goal.saved_amount / goal.target_amount) * 100).toFixed(0)}% complete</p>
+                        </div>
+                        <div class="text-right">
+                            <p class="text-sm text-gray-500">Goal</p>
+                        </div>
+                    </div>
+                `).join('');
+
+            } catch (error) {
+                console.error('Error loading goals:', error);
+            }
+        }
+
+        // Load transactions
+        async function loadTransactions() {
+            try {
+                const response = await fetch('/api/transactions/' + user_id);
+                const data = await response.json();
+
+                const transactionsList = document.getElementById('transactionsList');
+                transactionsList.innerHTML = data.transactions.map(transaction => `
+                    <div class="transaction-item">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="font-medium">${transaction.description}</p>
+                                <p class="text-sm text-gray-500">${transaction.category}</p>
+                            </div>
+                            <div class="text-right">
+                                <p class="text-lg font-semibold text-blue-600">PKR ${transaction.amount}</p>
+                                <p class="text-xs text-gray-500">${new Date(transaction.date).toLocaleDateString()}</p>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+
+            } catch (error) {
+                console.error('Error loading transactions:', error);
+            }
+        }
+
+        // Load detailed budgets
+        async function loadBudgetsDetailed() {
+            try {
+                const response = await fetch('/api/budgets/' + user_id);
+                const data = await response.json();
+
+                const budgetList = document.getElementById('budgetListDetailed');
+                budgetList.innerHTML = data.budgets.map(budget => {
+                    const percentage = Math.random() * 100; // Simulate spending percentage
+                    const progressClass = percentage >= 80 ? 'critical' : percentage >= 60 ? 'warning' : '';
+
+                    return `
+                        <div class="transaction-item">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="font-medium">${budget.category}</p>
+                                    <p class="text-sm text-gray-500">PKR ${budget.monthly_limit}</p>
+                                </div>
+                                <div class="text-right">
+                                    <div class="budget-bar">
+                                        <div class="budget-progress ${progressClass}" style="width: ${percentage}%"></div>
+                                    </div>
+                                    <p class="text-xs text-gray-500">${percentage.toFixed(0)}% used</p>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+            } catch (error) {
+                console.error('Error loading detailed budgets:', error);
+            }
+        }
+
+        // Add budget
+        async function addBudget(event) {
+            event.preventDefault();
+
+            const category = document.getElementById('budgetCategory').value;
+            const limit = parseFloat(document.getElementById('budgetLimit').value);
+
+            try {
+                const response = await fetch('/api/budgets', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        user_id: user_id,
+                        category: category,
+                        monthly_limit: limit,
+                        currency: 'PKR'
+                    })
+                });
+
+                if (response.ok) {
+                    hideAddBudgetModal();
+                    loadBudgets();
+                    loadBudgetsDetailed();
+                    showNotification('Budget added successfully!');
+                } else {
+                    showNotification('Error adding budget. Please try again.');
+                }
+
+            } catch (error) {
+                showNotification('Error adding budget. Please try again.');
+            }
+        }
+
+        // Add goal
+        async function addGoal(event) {
+            event.preventDefault();
+
+            const name = document.getElementById('goalName').value;
+            const target = parseFloat(document.getElementById('goalTarget').value);
+            const deadline = document.getElementById('goalDeadline').value;
+
+            try {
+                const response = await fetch('/api/goals', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        user_id: user_id,
+                        goal_name: name,
+                        target_amount: target,
+                        saved_amount: 0,
+                        deadline: deadline,
+                        currency: 'PKR'
+                    })
+                });
+
+                if (response.ok) {
+                    hideAddGoalModal();
+                    loadGoals();
+                    showNotification('Savings goal added successfully!');
+                } else {
+                    showNotification('Error adding goal. Please try again.');
+                }
+
+            } catch (error) {
+                showNotification('Error adding goal. Please try again.');
+            }
+        }
+
+        // Generate report
+        async function generateReport(type) {
+            try {
+                const response = await fetch(`/api/report/${user_id}`, {
+                    method: 'GET'
+                });
+
+                const data = await response.json();
+
+                const reportContent = document.getElementById('reportContent');
+                reportContent.innerHTML = `
+                    <div class="p-4 bg-blue-50 rounded-lg">
+                        <h3 class="text-lg font-semibold text-gray-900 mb-3">${type.charAt(0).toUpperCase() + type.slice(1)} Report</h3>
+                        <p>Total Spent: PKR ${data.total_spent}</p>
+                        <p>Number of Transactions: ${data.num_transactions}</p>
+                        <h4 class="mt-4 mb-2">Category Breakdown:</h4>
+                        <div>${Object.entries(data.category_breakdown).map(([category, amount]) =>
+                            `<p>${category}: PKR ${amount}</p>`
+                        ).join('')}</div>
+                        <h4 class="mt-4 mb-2">Narrative:</h4>
+                        <p>${data.narrative}</p>
+                    </div>
+                `;
+
+            } catch (error) {
+                console.error('Error generating report:', error);
+                showNotification('Error generating report. Please try again.');
+            }
+        }
+
+        // Show/hide modals
+        function showAddBudgetModal() {
+            document.getElementById('addBudgetModal').classList.remove('hidden');
+        }
+
+        function hideAddBudgetModal() {
+            document.getElementById('addBudgetModal').classList.add('hidden');
+        }
+
+        function showAddGoalModal() {
+            document.getElementById('addGoalModal').classList.remove('hidden');
+        }
+
+        function hideAddGoalModal() {
+            document.getElementById('addGoalModal').classList.add('hidden');
+        }
+
+        // Show notification
+        function showNotification(message) {
+            // Create notification element
+            const notification = document.createElement('div');
+            notification.className = 'fixed top-4 right-4 bg-green-500 text-white px-6 py-3 rounded-lg shadow-lg z-50';
+            notification.textContent = message;
+
+            // Add to body
+            document.body.appendChild(notification);
+
+            // Remove after 3 seconds
+            setTimeout(() => {
+                notification.remove();
+            }, 3000);
+        }
+
+        // Refresh data
+        async function refreshData() {
+            if (currentView === 'dashboard') {
+                loadDashboardData();
+            } else if (currentView === 'chat') {
+                // Chat doesn't need refresh
+            } else if (currentView === 'transactions') {
+                loadTransactions();
+            } else if (currentView === 'budget') {
+                loadBudgets();
+                loadBudgetsDetailed();
+            } else if (currentView === 'goals') {
+                loadGoals();
+            } else if (currentView === 'reports') {
+                // Reports will be regenerated when buttons are clicked
+            }
+            showNotification('Data refreshed successfully!');
+        }
+    </script>
+</body>
+</html>

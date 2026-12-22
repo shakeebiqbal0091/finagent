@@ -1,0 +1,64 @@
+version: '3.8'
+
+services:
+  finagent:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      - PORT=8000
+      - HOST=0.0.0.0
+      - DATABASE_URL=sqlite:///./finagent.db
+      - CHROMADB_PATH=/app/knowledge_base
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - ENVIRONMENT=development
+      - LOG_LEVEL=info
+    volumes:
+      - ./:/app:ro
+      - finagent_db:/app/finagent.db
+      - finagent_knowledge:/app/knowledge_base
+    depends_on:
+      - chroma
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  chroma:
+    image: chromadb/chroma:latest
+    ports:
+      - "8001:8000"
+    environment:
+      - CHROMA_DB_PATH=/app/knowledge_base
+    volumes:
+      - finagent_knowledge:/app/knowledge_base
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  frontend:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./frontend:/usr/share/nginx/html:ro
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - finagent
+    environment:
+      - API_URL=http://localhost:8000
+
+volumes:
+  finagent_db:
+  finagent_knowledge:
+
+networks:
+  default:
+    name: finagent_network
